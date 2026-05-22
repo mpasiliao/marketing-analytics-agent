@@ -1,0 +1,8 @@
+account_id,company_name,domain,tier,industry,employee_band
+a001,Northwind Telemetry,northwind.com,tier-1,SaaS,500-5000
+a002,Globex Industries,globex.io,tier-1,Manufacturing,5000+
+a003,Initech Holdings,initech.co,tier-2,FinTech,100-500
+a004,Hooli Inc,hooli.com,tier-1,SaaS,500-5000
+a005,Umbrella DevTools,umbrella.dev,tier-2,DevTools,100-500
+a006,Aperture Science,aperture.ai,untiered,AI/ML,<100
+a007,Stark Technologies,stark.tech,tier-2,Hardware,500-5000

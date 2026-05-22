@@ -1,0 +1,39 @@
+# Local data — never commit real exports
+analytics-os/data/raw/*
+analytics-os/data/clean/*
+!analytics-os/data/raw/.gitkeep
+!analytics-os/data/clean/.gitkeep
+
+# Per-client raw data (agency mode)
+clients/*/analytics-os/data/raw/*
+clients/*/analytics-os/data/clean/*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.python-version
+.uv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# DuckDB local files
+*.duckdb
+*.duckdb.wal
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Env / secrets
+.env
+.env.local
+*.secret

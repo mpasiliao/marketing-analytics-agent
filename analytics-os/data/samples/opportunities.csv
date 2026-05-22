@@ -1,0 +1,7 @@
+opp_id,account_id,primary_contact_id,opp_stage,created_date,close_date,arr,is_closed_won,is_renewal
+o001,a001,c002,Closed Won,2025-10-07,2025-11-30,48000,true,false
+o002,a002,c003,Discovery,2025-11-20,2026-06-15,72000,false,false
+o003,a004,c007,Demo Completed,2026-02-10,2026-05-30,96000,false,false
+o004,a005,c008,Closed Won,2025-08-25,2025-10-12,36000,true,false
+o005,a005,c009,Discovery,2026-03-18,2026-07-30,42000,false,false
+o006,a007,c012,Closed Lost,2026-04-15,2026-05-10,24000,false,false

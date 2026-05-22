@@ -1,0 +1,13 @@
+contact_id,email,account_id,lifecycle_stage,first_mql_date,first_sql_date,created_date,source,utm_medium
+c001,alice@northwind.com,a001,customer,2025-09-12,2025-10-04,2025-09-10,organic_search,organic
+c002,bob@northwind.com,a001,opportunity,2025-09-18,2025-10-07,2025-09-15,paid_search,cpc
+c003,carla@globex.io,a002,salesqualifiedlead,2025-11-02,2025-11-20,2025-10-30,content,referral
+c004,dan@globex.io,a002,marketingqualifiedlead,2025-12-05,,2025-12-01,email,email
+c005,emma@initech.co,a003,lead,,,2026-01-08,paid_social,paid_social
+c006,frank@initech.co,a003,marketingqualifiedlead,2026-02-15,,2026-01-20,content,organic
+c007,grace@hooli.com,a004,opportunity,2026-01-22,2026-02-10,2026-01-15,demo_request,direct
+c008,henry@umbrella.dev,a005,customer,2025-08-04,2025-08-25,2025-07-28,outbound,outbound
+c009,iris@umbrella.dev,a005,salesqualifiedlead,2026-03-01,2026-03-18,2026-02-22,paid_search,cpc
+c010,jack@aperture.ai,a006,marketingqualifiedlead,2026-04-09,,2026-04-01,content,organic
+c011,karen@aperture.ai,a006,lead,,,2026-04-20,event,referral
+c012,leo@stark.tech,a007,marketingqualifiedlead,2026-05-02,,2026-04-25,organic_search,organic

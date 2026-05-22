@@ -1,0 +1,24 @@
+entity_id,from_stage,to_stage,changed_at,changed_by
+c001,subscriber,lead,2025-09-10T14:22:00Z,system
+c001,lead,marketingqualifiedlead,2025-09-12T16:40:00Z,system
+c001,marketingqualifiedlead,salesqualifiedlead,2025-10-04T10:00:00Z,sdr-jane
+c001,salesqualifiedlead,opportunity,2025-10-07T11:30:00Z,ae-mike
+c001,opportunity,customer,2025-11-30T14:00:00Z,ae-mike
+c002,lead,marketingqualifiedlead,2025-09-18T10:00:00Z,system
+c002,marketingqualifiedlead,salesqualifiedlead,2025-10-07T09:30:00Z,sdr-jane
+c002,salesqualifiedlead,opportunity,2025-10-15T11:00:00Z,ae-mike
+c003,subscriber,lead,2025-10-30T08:00:00Z,system
+c003,lead,marketingqualifiedlead,2025-11-02T09:10:00Z,system
+c003,marketingqualifiedlead,salesqualifiedlead,2025-11-20T14:15:00Z,sdr-alex
+c004,subscriber,lead,2025-12-01T11:45:00Z,system
+c004,lead,marketingqualifiedlead,2025-12-05T10:00:00Z,system
+c007,subscriber,lead,2026-01-15T10:30:00Z,system
+c007,lead,marketingqualifiedlead,2026-01-22T09:00:00Z,system
+c007,marketingqualifiedlead,salesqualifiedlead,2026-02-10T11:00:00Z,sdr-jane
+c007,salesqualifiedlead,opportunity,2026-02-15T14:30:00Z,ae-jordan
+o001,Discovery,Demo Completed,2025-10-25T10:00:00Z,ae-mike
+o001,Demo Completed,Proposal,2025-11-10T11:30:00Z,ae-mike
+o001,Proposal,Closed Won,2025-11-30T14:00:00Z,ae-mike
+o002,Discovery,Demo Completed,2025-12-15T10:00:00Z,ae-jordan
+o003,Discovery,Demo Completed,2026-03-15T11:00:00Z,ae-mike
+o006,Discovery,Closed Lost,2026-05-10T16:00:00Z,ae-jordan
