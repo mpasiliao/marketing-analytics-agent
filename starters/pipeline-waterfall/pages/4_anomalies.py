@@ -19,8 +19,9 @@ st.set_page_config(page_title="Anomalies", layout="wide")
 st.title("Anomalies")
 st.caption(
     "Rolling z-score canary on key metrics. Configured per-client — see Chapter 11 "
-    "for the full pattern and `analytics-os/engine/marketing-canary.py` for the "
-    "scheduled job."
+    "for the full pattern. The scheduled `marketing-canary.py` job is not shipped "
+    "with the repo; you create it from Chapter 11's worked example and run it via "
+    "cron/launchd."
 )
 
 # --- Controls ---
@@ -139,7 +140,8 @@ with st.expander("Methodology"):
         - **Threshold:** values where `|z| > {threshold}` are flagged.
         - **Drops vs spikes:** drops are usually instrumentation breakage; spikes
           are sometimes bots, sometimes campaigns working. Triage both, prioritize drops.
-        - **For the scheduled version**, see `analytics-os/engine/marketing-canary.py`
-          (created from Chapter 11) and wire to Slack/email for nightly alerts.
+        - **For the scheduled version**, build `marketing-canary.py` from
+          Chapter 11's worked example, save it to `analytics-os/engine/`, and
+          wire to Slack/email for nightly alerts. The file is not pre-shipped.
         """
     )

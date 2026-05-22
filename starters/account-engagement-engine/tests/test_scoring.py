@@ -73,6 +73,22 @@ def test_signals_older_than_max_age_excluded():
     assert result.empty or result.iloc[0]["account_score"] == pytest.approx(0.0, abs=0.01)
 
 
+def test_cap_skipped_for_single_contact_accounts():
+    """
+    Regression: the per-contact cap math (each contact ≤ CONTACT_CAP_PCT of
+    total) degenerates for single-contact accounts — the lone contact IS
+    100% of the total, so the formula clips them to 60% of themselves.
+    Suppresses legitimate threshold alerts. The cap must skip single-contact
+    accounts entirely.
+    """
+    df = pd.DataFrame([
+        _touchpoint("a1", "lone", days_ago=0, channel="demo", asset="demo-request-form"),
+    ])
+    result = compute_account_scores(df, as_of=AS_OF)
+    # Full demo_request weight (50.0), zero days decay, NO cap
+    assert result.iloc[0]["account_score"] == pytest.approx(50.0, abs=0.01)
+
+
 def test_per_contact_cap_prevents_one_champion_domination():
     """
     If an account has one super-engaged champion + several mildly-engaged

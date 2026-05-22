@@ -77,19 +77,20 @@ def table_numbers(table: pd.DataFrame) -> set[str]:
 
 
 def is_acceptable(token: str) -> bool:
-    """Numbers that are always OK regardless of the source table."""
+    """
+    Numbers that are always OK regardless of the source table.
+
+    Deliberately narrow: only years. A 0–31 "small whole numbers are fine"
+    allowlist used to live here — but in practice it swallowed hallucinated
+    counts like "12%" or "3 deals" that aren't actually in the metric table.
+    If the analyst needs to reference a number, it must be sourced — that's
+    the entire point of the validator.
+    """
     if not token:
         return True
-    # Years (1900-2099)
+    # Years (1900-2099) — used in narrative context like "Q4 2026" or "since 2024"
     if re.fullmatch(r"(19|20)\d{2}", token):
         return True
-    # Day-of-month or small whole-number counts
-    try:
-        n = float(token)
-        if 0 <= n <= 31 and n == int(n):
-            return True
-    except ValueError:
-        pass
     return False
 
 

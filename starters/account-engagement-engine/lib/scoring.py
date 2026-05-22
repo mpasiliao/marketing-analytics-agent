@@ -110,12 +110,20 @@ def compute_account_scores(
           .reset_index(name="contact_score")
     )
 
-    # Step 4: account roll-up with per-contact cap. Fully vectorized:
-    # each contact's contribution is capped at CONTACT_CAP_PCT × account total,
-    # which prevents one super-active champion from dominating the score.
+    # Step 4: account roll-up with per-contact cap. Fully vectorized.
+    # The cap prevents one super-active champion from dominating an account's
+    # score when *multiple* contacts are engaged. With exactly one contact,
+    # there's no one to dominate over — that contact IS the account's signal,
+    # so the cap is skipped (capping a single-contact account at 60% of itself
+    # would just suppress legitimate engagement).
     account_totals = contact_scores.groupby("account_id")["contact_score"].transform("sum")
-    capped = np.minimum(contact_scores["contact_score"].to_numpy(),
-                         CONTACT_CAP_PCT * account_totals.to_numpy())
+    contact_counts = contact_scores.groupby("account_id")["contact_score"].transform("count")
+    raw = contact_scores["contact_score"].to_numpy()
+    capped = np.where(
+        contact_counts.to_numpy() > 1,
+        np.minimum(raw, CONTACT_CAP_PCT * account_totals.to_numpy()),
+        raw,
+    )
     rolled = (
         pd.DataFrame({"account_id": contact_scores["account_id"], "_capped": capped})
           .groupby("account_id")["_capped"].sum()

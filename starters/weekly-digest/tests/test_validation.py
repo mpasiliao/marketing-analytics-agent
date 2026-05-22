@@ -113,10 +113,17 @@ def test_years_acceptable():
     assert is_acceptable("2026")
 
 
-def test_small_counts_acceptable():
-    # Day-of-month / single-digit ordinals OK
-    assert is_acceptable("3")
-    assert is_acceptable("15")
+def test_small_counts_NOT_acceptable():
+    """
+    Regression: a previous version allowed all 0–31 whole numbers through as
+    "day-of-month or small counts." In practice this let hallucinated
+    percentages and counts like "12%" or "3 deals" pass validation without
+    being in the source table.
+    """
+    assert not is_acceptable("3")
+    assert not is_acceptable("12")
+    assert not is_acceptable("15")
+    assert not is_acceptable("31")
 
 
 def test_arbitrary_large_number_not_acceptable():
@@ -142,6 +149,19 @@ def test_validate_hallucinated_number_caught():
     narrative = "MQL volume reached 318 this week (the table says 312, but the agent invented 318)."
     unsourced = validate(narrative, table)
     assert "318" in unsourced, f"expected 318 to be flagged, got {unsourced}"
+
+
+def test_validate_catches_hallucinated_small_percentage():
+    """
+    Regression: a narrative saying "MQL volume fell 12% this week" used to
+    pass validation against a table whose actual WoW delta is something else
+    entirely — because 12 was on the "small whole numbers always OK" allowlist.
+    """
+    # Table where the actual WoW delta is +22 (≈ 7.6%), not -12%
+    table = pd.DataFrame([{"metric": "MQL", "this_week": 312, "prior_week": 290}])
+    bad = "MQL volume fell 12% this week."
+    unsourced = validate(bad, table)
+    assert "12" in unsourced, f"hallucinated 12% should be flagged, got {unsourced}"
 
 
 def test_validate_allows_years_in_text():

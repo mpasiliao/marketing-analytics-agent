@@ -208,7 +208,12 @@ def cohort_mql_to_sql(cohort_grain: str = "month") -> pd.DataFrame:
         pairs AS (
             SELECT
                 DATE_TRUNC('{cohort_grain}', m.mql_at) AS cohort_period,
-                DATE_DIFF('day', m.mql_at, s.sql_at) AS days_to_sql
+                -- Negative days mean the SQL transition predates the MQL one
+                -- (typically a dirty CRM backfill). Coerce to NULL so they
+                -- don't inflate conversion counts via the <=90 filter below.
+                CASE WHEN DATE_DIFF('day', m.mql_at, s.sql_at) >= 0
+                     THEN DATE_DIFF('day', m.mql_at, s.sql_at)
+                     ELSE NULL END AS days_to_sql
             FROM first_mql m LEFT JOIN first_sql s USING (entity_id)
         )
         SELECT
@@ -245,8 +250,11 @@ def velocity_by_cohort() -> pd.DataFrame:
         SELECT
             DATE_TRUNC('month', m.mql_at) AS cohort_month,
             MEDIAN(DATE_DIFF('day', m.mql_at, s.sql_at)) AS median_days_to_sql,
-            COUNT(*) FILTER (WHERE s.sql_at IS NOT NULL) AS converted_count
+            COUNT(*) AS converted_count
         FROM first_mql m JOIN first_sql s USING (entity_id)
+        -- Exclude entities whose SQL transition predates the MQL one. Backfills
+        -- and admin edits cause this and would skew the median negative.
+        WHERE DATE_DIFF('day', m.mql_at, s.sql_at) >= 0
         GROUP BY cohort_month
         ORDER BY cohort_month
         """
