@@ -75,38 +75,41 @@ def test_signals_older_than_max_age_excluded():
 
 def test_per_contact_cap_prevents_one_champion_domination():
     """
-    If account has one super-engaged contact + several mildly engaged,
-    the champion should be capped at CONTACT_CAP_PCT of total.
-    """
-    # One contact with several recent demo requests (very high score)
-    # Plus other contacts with light engagement
-    rows = []
-    # Champion: 3 demo requests in the last 30 days
-    for d in [1, 10, 20]:
-        rows.append(_touchpoint("a1", "champion", days_ago=d, channel="demo", asset="demo-request-form"))
-    # Three other contacts with one light touchpoint each
-    for i, c in enumerate(["c2", "c3", "c4"]):
-        rows.append(_touchpoint("a1", c, days_ago=10, channel="content", asset="blog/awareness"))
+    If an account has one super-engaged champion + several mildly-engaged
+    contacts, the champion's contribution should be capped at CONTACT_CAP_PCT
+    of the account total. The capped account_score must be strictly less than
+    the uncapped sum.
 
+    Setup:
+    - Champion: 3 same-day demo requests → contact_score = 3 × 50 × 1.0 = 150
+    - Each of c2/c3/c4: 1 event touchpoint → tof_content weight 2 × 1.0 = 2
+
+    Uncapped account total = 150 + 6 = 156.
+    With CONTACT_CAP_PCT = 0.6: champion clipped to min(150, 0.6 × 156) = 93.6.
+    Capped account total = 93.6 + 6 = 99.6 — strictly less than 156.
+    """
+    rows = [
+        _touchpoint("a1", "champion", days_ago=0, channel="demo", asset="demo-request-form", tp_id="ch1"),
+        _touchpoint("a1", "champion", days_ago=0, channel="demo", asset="demo-request-form", tp_id="ch2"),
+        _touchpoint("a1", "champion", days_ago=0, channel="demo", asset="demo-request-form", tp_id="ch3"),
+        # event channel → tof_content (weight 2), not mid_intent_content
+        _touchpoint("a1", "c2", days_ago=0, channel="event", asset=""),
+        _touchpoint("a1", "c3", days_ago=0, channel="event", asset=""),
+        _touchpoint("a1", "c4", days_ago=0, channel="event", asset=""),
+    ]
     df = pd.DataFrame(rows)
     result = compute_account_scores(df, as_of=AS_OF)
 
-    # Without the cap, the champion would dominate.
-    # With the cap, their contribution is capped at CONTACT_CAP_PCT of total.
-    # We verify the cap reduces the total below the uncapped sum.
-    uncapped_total = (
-        df.assign(category=lambda r: r["channel"].map({
-            "demo": "demo_request", "content": "mid_intent_content",
-        }))
-        .pipe(lambda d: d["category"].notna().sum())
+    actual_score = result.iloc[0]["account_score"]
+    uncapped_total = 150 + 2 + 2 + 2  # = 156
+
+    assert actual_score < uncapped_total, (
+        f"cap not applied: account_score {actual_score} should be < {uncapped_total}"
     )
-    # Just sanity: the result is positive and finite
-    assert result.iloc[0]["account_score"] > 0
-    assert np.isfinite(result.iloc[0]["account_score"])
-    # And it should equal cap*total + sum-of-others-below-cap
-    # The exact value depends on category mapping; main assertion is just that cap was applied
-    # i.e., the champion did not contribute > 100% of the score
-    assert CONTACT_CAP_PCT == 0.6  # guard against config drift in this test
+    expected_capped = CONTACT_CAP_PCT * uncapped_total + 2 + 2 + 2  # 93.6 + 6 = 99.6
+    assert actual_score == pytest.approx(expected_capped, abs=0.01), (
+        f"capped account_score {actual_score} != expected {expected_capped}"
+    )
 
 
 def test_threshold_flag_set_correctly():

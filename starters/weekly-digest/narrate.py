@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.config import CLAUDE_CLI, CLAUDE_TIMEOUT_SECONDS, NARRATIVE_MAX_RETRIES
 from lib.prompt import build_prompt
-from lib.validation import validate
+from lib.validation import canonical_number_forms, validate
 
 
 class NarrationError(RuntimeError):
@@ -92,16 +92,12 @@ def stub_narrative(
 
     lines += ["", "## The numbers", ""]
     for _, row in table.iterrows():
-        t = row.get("this_week", 0) or 0
-        p = row.get("prior_week", 0) or 0
-        try:
-            if p != 0:
-                pct = 100.0 * (t - p) / p
-                delta = f"({pct:+.0f}% WoW)"
-            else:
-                delta = "(no prior baseline)"
-        except (TypeError, ValueError):
-            delta = ""
+        t = float(row.get("this_week") or 0)
+        p = float(row.get("prior_week") or 0)
+        if p != 0:
+            delta = f"({100.0 * (t - p) / p:+.0f}% WoW)"
+        else:
+            delta = "(no prior baseline)"
         lines.append(f"- **{row['metric']}:** {t:.0f} {delta}")
 
     if anomalies:
@@ -146,28 +142,13 @@ def _allowed_from_supplements(
     if anomalies:
         for a in anomalies:
             for key in ("value", "baseline", "z_score"):
-                val = a.get(key)
-                if val is None:
-                    continue
-                try:
-                    n = float(val)
-                    allowed.add(str(int(n)) if n == int(n) else f"{n:.1f}")
-                    allowed.add(f"{n:.0f}")
-                    allowed.add(f"{abs(n):.1f}")
-                except (TypeError, ValueError):
-                    pass
+                allowed |= canonical_number_forms(a.get(key))
     if top_accounts is not None and not top_accounts.empty:
         for col in ("score", "wow_change"):
             if col not in top_accounts.columns:
                 continue
             for val in top_accounts[col].dropna().tolist():
-                try:
-                    n = float(val)
-                    allowed.add(str(int(n)) if n == int(n) else f"{n:.1f}")
-                    allowed.add(f"{n:.0f}")
-                    allowed.add(f"{abs(n):.1f}")
-                except (TypeError, ValueError):
-                    pass
+                allowed |= canonical_number_forms(val)
     return allowed
 
 

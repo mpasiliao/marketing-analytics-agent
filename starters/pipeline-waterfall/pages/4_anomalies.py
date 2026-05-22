@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import streamlit as st
 import pandas as pd
 import numpy as np
+import plotly.graph_objects as go
 from lib.data import load_contacts
 
 
@@ -92,7 +93,6 @@ col_z.metric(
 st.subheader(metric_choice)
 chart_df = result.reset_index().rename(columns={date_col: "date"})
 
-import plotly.graph_objects as go
 fig = go.Figure()
 fig.add_trace(go.Scatter(
     x=chart_df["date"], y=chart_df["value"],

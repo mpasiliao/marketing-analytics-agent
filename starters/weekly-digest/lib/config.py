@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Literal
 
 
 # ============================================================================
@@ -98,23 +99,47 @@ CLAUDE_CLI: str = os.environ.get("CLAUDE_CLI", "claude")
 TOP_ACCOUNTS_N: int = 5
 
 # How to choose which accounts surface in the narrative.
-# Options (see lib/integrations.py):
-#   "by_score"                   — straight top-N by adjusted_score
-#   "by_wow_change"              — top-N by week-over-week score change (surge signal)
-#   "above_threshold_by_score"   — only above-threshold accounts, top-N by score
-#   "above_threshold_by_wow"     — only above-threshold, top-N by WoW change
-#
-# Default: "by_score" is the safest because it works without requiring
-# `score.py --compare` to be wired up. Switch to a WoW selector when you have
-# at least 2 weeks of scoring history.
-TOP_ACCOUNTS_SELECTOR: str = "by_score"
+# See lib/integrations.py for the four options. Default "by_score" is safest
+# because it works without requiring `score.py --compare`. Switch to a WoW
+# selector when you have at least 2 weeks of scoring history.
+TopAccountsSelector = Literal[
+    "by_score",
+    "by_wow_change",
+    "above_threshold_by_score",
+    "above_threshold_by_wow",
+]
+_VALID_SELECTORS: tuple[str, ...] = ("by_score", "by_wow_change",
+                                     "above_threshold_by_score", "above_threshold_by_wow")
+
+
+def _validated_selector(raw: str) -> TopAccountsSelector:
+    if raw not in _VALID_SELECTORS:
+        raise ValueError(
+            f"TOP_ACCOUNTS_SELECTOR must be one of {_VALID_SELECTORS}, got {raw!r}"
+        )
+    return raw  # type: ignore[return-value]
+
+
+TOP_ACCOUNTS_SELECTOR: TopAccountsSelector = _validated_selector("by_score")
 
 
 # ============================================================================
 # Email backend selection
 # ============================================================================
-
-# Pick one of: "file" (writes to disk only), "resend", "smtp"
 # Default to file-only — safest. Switch to "resend" or "smtp" once you've
 # verified the digest output for a few weeks.
-EMAIL_BACKEND: str = os.environ.get("WEEKLY_DIGEST_BACKEND", "file")
+EmailBackend = Literal["file", "resend", "smtp"]
+_VALID_BACKENDS: tuple[str, ...] = ("file", "resend", "smtp")
+
+
+def _validated_backend(raw: str) -> EmailBackend:
+    if raw not in _VALID_BACKENDS:
+        raise ValueError(
+            f"WEEKLY_DIGEST_BACKEND must be one of {_VALID_BACKENDS}, got {raw!r}"
+        )
+    return raw  # type: ignore[return-value]
+
+
+EMAIL_BACKEND: EmailBackend = _validated_backend(
+    os.environ.get("WEEKLY_DIGEST_BACKEND", "file")
+)

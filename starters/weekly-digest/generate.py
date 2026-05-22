@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import time
 from datetime import date, datetime
@@ -46,7 +47,9 @@ logging.basicConfig(
 log = logging.getLogger("weekly-digest")
 
 
-LOCK_FILE = Path("/tmp/weekly-digest.lock") if sys.platform != "win32" else Path.home() / ".weekly-digest.lock"
+# Lock lives inside the client repo so per-client clones don't collide on the
+# same machine. Previously used /tmp on POSIX, which would collide across clones.
+LOCK_FILE = OUTPUT_DIR.parent.parent / ".weekly-digest.lock"
 
 
 def health_check_inputs() -> None:
@@ -54,9 +57,11 @@ def health_check_inputs() -> None:
     required = ["contacts.csv", "opportunities.csv"]
     for name in required:
         path = DATA_DIR / name
-        if not path.exists():
-            raise FileNotFoundError(f"Missing required input: {path}")
-        age_days = (time.time() - path.stat().st_mtime) / 86400
+        try:
+            stat = path.stat()
+        except FileNotFoundError as e:
+            raise FileNotFoundError(f"Missing required input: {path}") from e
+        age_days = (time.time() - stat.st_mtime) / 86400
         if age_days > 14:
             log.warning(
                 f"{path.name} is {age_days:.1f} days old — exports may have stopped."
@@ -64,13 +69,19 @@ def health_check_inputs() -> None:
 
 
 def acquire_lock() -> bool:
-    """Simple file lock to avoid double-runs from overlapping cron firings."""
-    if LOCK_FILE.exists():
+    """
+    Atomic file lock via O_EXCL. Two concurrent cron firings can't both pass
+    a check-then-create pattern; the previous `Path.exists()` + `touch()`
+    sequence had a real TOCTOU race window.
+    """
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(LOCK_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        os.close(fd)
+        return True
+    except FileExistsError:
         log.error(f"Lock file exists at {LOCK_FILE}. Another instance may be running.")
         return False
-    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
-    LOCK_FILE.touch()
-    return True
 
 
 def release_lock() -> None:

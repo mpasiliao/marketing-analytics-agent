@@ -16,24 +16,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Literal
 
 import pandas as pd
 
-from .config import OUTPUT_DIR
+from .config import OUTPUT_DIR, TopAccountsSelector
 
 
 log = logging.getLogger("weekly-digest.integrations")
-
-
-# How to pick the "top accounts" to include in the digest narrative.
-# Configurable per client — see TOP_ACCOUNTS_SELECTOR in config.py.
-TopAccountsSelector = Literal[
-    "by_score",                       # straight top-N by adjusted_score
-    "by_wow_change",                  # top-N by week-over-week score change
-    "above_threshold_by_score",       # only above-threshold, then top-N by score
-    "above_threshold_by_wow",         # only above-threshold, then top-N by wow_change
-]
 
 
 # ----------------------------------------------------------------------------

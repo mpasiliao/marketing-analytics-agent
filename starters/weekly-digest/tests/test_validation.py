@@ -65,6 +65,17 @@ def test_extract_handles_words_with_embedded_numbers():
     assert "19" not in nums and "-19" not in nums, f"embedded digits leaked: {nums}"
 
 
+def test_extract_does_not_swallow_trailing_sentence_period():
+    """
+    Regression: 'MQLs reached 40.' (period at end of sentence) used to extract
+    '40.' as a token, which then failed validation because the source table
+    only had '40' / '40.0' / '40.00' forms — not '40.'.
+    """
+    nums = extract_numbers("MQLs reached 40. Closed-Won ARR was 50.")
+    assert "40" in nums and "50" in nums
+    assert "40." not in nums and "50." not in nums, f"trailing period leaked: {nums}"
+
+
 # ----------------------------------------------------------------------------
 # table_numbers
 # ----------------------------------------------------------------------------

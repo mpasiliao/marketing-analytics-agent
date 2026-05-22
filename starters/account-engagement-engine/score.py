@@ -24,7 +24,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.config import DATA_DIR, OUTPUT_DIR, HAND_TO_SALES_THRESHOLD
-from lib.scoring import compute_account_scores
+from lib.scoring import compute_account_scores, display_columns
 
 
 def _csv_path(name: str) -> str:
@@ -96,18 +96,9 @@ def main() -> int:
     print(f"\nTop {args.top} accounts by adjusted score:")
     print(f"({above_threshold_count} accounts above threshold ≥ {HAND_TO_SALES_THRESHOLD})\n")
 
-    display_cols = ["rank", "account_id"]
-    if "company_name" in scores.columns:
-        display_cols.append("company_name")
-    if "tier" in scores.columns:
-        display_cols.append("tier")
-    display_cols.extend(["adjusted_score", "n_signals", "n_contacts", "above_threshold", "top_signals"])
-    if "wow_change" in scores.columns:
-        display_cols.append("wow_change")
-
     pd.set_option("display.max_colwidth", 60)
     pd.set_option("display.width", 200)
-    print(scores[display_cols].head(args.top).to_string(index=False))
+    print(scores[display_columns(scores)].head(args.top).to_string(index=False))
 
     return 0
 

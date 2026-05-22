@@ -24,6 +24,7 @@ from lib.config import (
     OUTPUT_DIR, HAND_TO_SALES_THRESHOLD,
     CATEGORIES, WEIGHTS, HALF_LIVES,
 )
+from lib.scoring import display_columns
 
 
 st.set_page_config(
@@ -71,14 +72,7 @@ st.divider()
 # --- Leaderboard ---
 st.subheader("Ranked leaderboard")
 
-display_cols = ["rank", "account_id"]
-if "company_name" in scores.columns:
-    display_cols.append("company_name")
-if "tier" in scores.columns:
-    display_cols.append("tier")
-display_cols.extend(["adjusted_score", "n_signals", "n_contacts", "above_threshold", "top_signals"])
-if "wow_change" in scores.columns:
-    display_cols.append("wow_change")
+display_cols = display_columns(scores)
 
 # Filter controls
 filter_col1, filter_col2 = st.columns(2)

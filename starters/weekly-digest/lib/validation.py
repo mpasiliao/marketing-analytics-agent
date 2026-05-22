@@ -17,9 +17,10 @@ import pandas as pd
 
 
 # Match: integers, decimals, currency, percentages, with optional negation.
-# The (?<![\w-]) lookbehind prevents matching inside identifiers like "tier-1"
-# (where we'd otherwise wrongly extract "-1") and "Q4" (we'd wrongly extract "4").
-NUMBER_PATTERN = re.compile(r"(?<![\w-])[-+]?\$?\d[\d,]*\.?\d*%?")
+# - (?<![\w-]) prevents matching inside identifiers like "tier-1" or "Q4"
+# - (?:\.\d+)? requires digits after a decimal point (so "40." in "...the 40."
+#   at end of sentence is matched as "40", not "40.")
+NUMBER_PATTERN = re.compile(r"(?<![\w-])[-+]?\$?\d[\d,]*(?:\.\d+)?%?")
 
 
 def extract_numbers(text: str) -> set[str]:
@@ -30,23 +31,32 @@ def extract_numbers(text: str) -> set[str]:
     }
 
 
+def canonical_number_forms(val: object) -> set[str]:
+    """
+    All accepted string representations of a single numeric value.
+
+    Single source of truth: both `table_numbers()` (validating against source
+    data) and the orchestrator's allowlist builder for anomalies / top accounts
+    call this so they agree on what counts as the same number. Drift between
+    those two callers caused false-positive validation failures previously.
+    """
+    try:
+        n = float(val)
+    except (TypeError, ValueError):
+        return set()
+    forms = {str(n), f"{n:.0f}", f"{n:.1f}", f"{n:.2f}", f"{abs(n):.0f}", f"{abs(n):.1f}"}
+    if n == int(n):
+        forms.add(str(int(n)))
+    return forms
+
+
 def table_numbers(table: pd.DataFrame) -> set[str]:
     """Every number that appears in the table — values + WoW computations."""
     out: set[str] = set()
     for value in table.values.flatten():
         if pd.isna(value):
             continue
-        try:
-            num = float(value)
-        except (TypeError, ValueError):
-            continue
-        # Add as both int (if whole) and the raw number
-        if num == int(num):
-            out.add(str(int(num)))
-        out.add(str(num))
-        out.add(f"{num:.0f}")
-        out.add(f"{num:.1f}")
-        out.add(f"{num:.2f}")
+        out |= canonical_number_forms(value)
 
     # Add deltas: for each pair of (this_week, prior_week)-like columns, compute
     # the absolute and percentage diff.
@@ -57,12 +67,9 @@ def table_numbers(table: pd.DataFrame) -> set[str]:
             if pd.notna(t) and pd.notna(p):
                 try:
                     diff = float(t) - float(p)
-                    out.add(f"{diff:.0f}")
-                    out.add(f"{abs(diff):.0f}")
+                    out |= canonical_number_forms(diff)
                     if p != 0:
-                        pct = 100.0 * diff / float(p)
-                        for fmt in (f"{pct:.0f}", f"{pct:.1f}", f"{abs(pct):.0f}", f"{abs(pct):.1f}"):
-                            out.add(fmt)
+                        out |= canonical_number_forms(100.0 * diff / float(p))
                 except (ValueError, TypeError):
                     pass
 
@@ -76,41 +83,27 @@ def is_acceptable(token: str) -> bool:
     # Years (1900-2099)
     if re.fullmatch(r"(19|20)\d{2}", token):
         return True
-    # Day-of-month or single-digit counts
+    # Day-of-month or small whole-number counts
     try:
         n = float(token)
         if 0 <= n <= 31 and n == int(n):
             return True
     except ValueError:
         pass
-    # Common ordinals as a string (1st, 2nd, 3rd are caught by the digit, suffix is non-numeric)
     return False
 
 
 def validate(narrative: str, table: pd.DataFrame, extra_allowed: set[str] | None = None) -> list[str]:
     """
     Returns a list of number tokens in the narrative that aren't in the table
-    and aren't on the always-OK list.
-
-    An empty list means the narrative passes.
+    and aren't on the always-OK list. Empty list means the narrative passes.
     """
     narrative_nums = extract_numbers(narrative)
     sourced = table_numbers(table)
     if extra_allowed:
         sourced |= {str(x) for x in extra_allowed}
 
-    unsourced: list[str] = []
-    for token in narrative_nums:
-        if token in sourced:
-            continue
-        # Also accept rounded forms
-        try:
-            n = float(token)
-            if f"{n:.0f}" in sourced or f"{n:.1f}" in sourced or f"{n:.2f}" in sourced:
-                continue
-        except ValueError:
-            pass
-        if is_acceptable(token):
-            continue
-        unsourced.append(token)
-    return unsourced
+    return [
+        token for token in narrative_nums
+        if token not in sourced and not is_acceptable(token)
+    ]

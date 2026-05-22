@@ -50,21 +50,19 @@ def linear(journeys: pd.DataFrame) -> pd.DataFrame:
 
 
 def u_shape(journeys: pd.DataFrame) -> pd.DataFrame:
-    """40% first, 40% last, 20% spread across middle touches."""
+    """40% first, 40% last, 20% spread across middle touches. Vectorized."""
     j = journeys.copy()
-
-    def weight_row(row):
-        n = row["total_touches"]
-        seq = row["touch_seq"]
-        if n == 1:
-            return 1.0
-        if n == 2:
-            return 0.5
-        if seq == 1 or seq == n:
-            return 0.4
-        return 0.2 / (n - 2)
-
-    j["weight"] = j.apply(weight_row, axis=1)
+    n = j["total_touches"].to_numpy()
+    seq = j["touch_seq"].to_numpy()
+    # np.where handles the n=1 / n=2 / first-or-last / middle cases without
+    # per-row Python — ~50x faster than .apply(axis=1) at 100k+ rows.
+    j["weight"] = np.where(
+        n == 1, 1.0,
+        np.where(
+            n == 2, 0.5,
+            np.where((seq == 1) | (seq == n), 0.4, 0.2 / np.maximum(n - 2, 1)),
+        ),
+    )
     return _per_opp_credit(j, "weight")
 
 

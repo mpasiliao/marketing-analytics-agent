@@ -11,6 +11,7 @@ expected output shape changes.
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -43,28 +44,15 @@ def _read_or_default(path: Path, default: str = "") -> str:
 
 def _recent_log_entries(log_path: Path, n: int = RECENT_LOG_ENTRIES) -> str:
     """
-    Extract the N most-recent entries from log.md (markdown sections that start
-    with `## `). Returns a compacted version, or an empty string if no log.
+    Extract the N most-recent entries from log.md. Returns a compacted version
+    of the last N H2 sections, or an empty string if no log.
     """
     if not log_path.exists():
         return ""
     text = log_path.read_text(encoding="utf-8")
-
-    # Split on top-level headings (## )
-    sections = []
-    current: list[str] = []
-    for line in text.splitlines():
-        if line.startswith("## ") and current:
-            sections.append("\n".join(current).strip())
-            current = [line]
-        else:
-            current.append(line)
-    if current:
-        sections.append("\n".join(current).strip())
-
-    # The first section is often the H1 header — skip if so
-    sections = [s for s in sections if s.startswith("## ")]
-    return "\n\n".join(sections[-n:]) if sections else ""
+    # Split at H2 boundaries; keep only chunks that start with "## " (skip the H1 preamble).
+    sections = [s.strip() for s in re.split(r"\n(?=## )", text) if s.lstrip().startswith("## ")]
+    return "\n\n".join(sections[-n:])
 
 
 def _banned_phrases_block() -> str:

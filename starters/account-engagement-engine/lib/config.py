@@ -14,6 +14,17 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from .signals import (
+    ALL_CATEGORIES,
+    DEMO_REQUEST,
+    EMAIL_ENGAGEMENT,
+    HIGH_INTENT_CONTENT,
+    MID_INTENT_CONTENT,
+    SALES_TOUCH,
+    THIRD_PARTY_INTENT,
+    TOF_CONTENT,
+)
+
 
 # ============================================================================
 # Paths
@@ -39,16 +50,8 @@ OUTPUT_DIR: Path = Path(
 # Signal taxonomy — channel → category mapping
 # ============================================================================
 
-# Categories in priority/value order
-CATEGORIES = [
-    "demo_request",
-    "high_intent_content",
-    "mid_intent_content",
-    "tof_content",
-    "email_engagement",
-    "third_party_intent",
-    "sales_touch",
-]
+# Categories in priority/value order. Single source: lib.signals.ALL_CATEGORIES.
+CATEGORIES: list[str] = ALL_CATEGORIES
 
 
 # ============================================================================
@@ -57,25 +60,37 @@ CATEGORIES = [
 # Starter values from Chapter 08. Calibrate against the client's closed-won data.
 
 WEIGHTS: dict[str, float] = {
-    "demo_request":         50.0,
-    "high_intent_content":  20.0,
-    "mid_intent_content":    8.0,
-    "tof_content":           2.0,
-    "email_engagement":      3.0,
-    "third_party_intent":   15.0,
-    "sales_touch":          25.0,
+    DEMO_REQUEST:        50.0,
+    HIGH_INTENT_CONTENT: 20.0,
+    MID_INTENT_CONTENT:   8.0,
+    TOF_CONTENT:          2.0,
+    EMAIL_ENGAGEMENT:     3.0,
+    THIRD_PARTY_INTENT:  15.0,
+    SALES_TOUCH:         25.0,
 }
 
 # Exponential decay half-life per category (in days)
 HALF_LIVES: dict[str, float] = {
-    "demo_request":         30.0,
-    "high_intent_content":  14.0,
-    "mid_intent_content":   14.0,
-    "tof_content":           7.0,
-    "email_engagement":     14.0,
-    "third_party_intent":   14.0,
-    "sales_touch":          30.0,
+    DEMO_REQUEST:        30.0,
+    HIGH_INTENT_CONTENT: 14.0,
+    MID_INTENT_CONTENT:  14.0,
+    TOF_CONTENT:          7.0,
+    EMAIL_ENGAGEMENT:    14.0,
+    THIRD_PARTY_INTENT:  14.0,
+    SALES_TOUCH:         30.0,
 }
+
+# Fail-fast invariant: if an analyst adds a category to ALL_CATEGORIES but
+# forgets WEIGHTS or HALF_LIVES, the next scoring run silently drops the
+# signal. Assert at import time instead.
+assert set(WEIGHTS) == set(CATEGORIES), (
+    f"WEIGHTS keys must match CATEGORIES; missing={set(CATEGORIES) - set(WEIGHTS)}, "
+    f"extra={set(WEIGHTS) - set(CATEGORIES)}"
+)
+assert set(HALF_LIVES) == set(CATEGORIES), (
+    f"HALF_LIVES keys must match CATEGORIES; missing={set(CATEGORIES) - set(HALF_LIVES)}, "
+    f"extra={set(HALF_LIVES) - set(CATEGORIES)}"
+)
 
 # Sanity cap — signals older than this drop to zero regardless of half-life
 MAX_AGE_DAYS: float = 90.0

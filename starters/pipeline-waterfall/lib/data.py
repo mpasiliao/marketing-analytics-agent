@@ -34,14 +34,20 @@ DATA_DIR: Path = Path(
     os.environ.get("PIPELINE_WATERFALL_DATA_DIR", REPO_ROOT / "analytics-os" / "data" / "samples")
 )
 
+# Two qualifying-stage values referenced by name in the cohort + velocity
+# queries. Centralized here so a per-client rename (e.g. "mql" instead of
+# "marketingqualifiedlead") is a one-line change.
+MQL_STAGE: str = "marketingqualifiedlead"
+SQL_STAGE: str = "salesqualifiedlead"
+
 # Funnel stage values as they appear in the contacts.lifecycle_stage column.
 # Order matters — first = top of funnel, last = closed-won.
 # TODO: replace with your client's actual stage names from analytics-os/definitions/funnel.md
 FUNNEL_STAGES: list[str] = [
     "subscriber",
     "lead",
-    "marketingqualifiedlead",
-    "salesqualifiedlead",
+    MQL_STAGE,
+    SQL_STAGE,
     "opportunity",
     "customer",
 ]
@@ -50,8 +56,8 @@ FUNNEL_STAGES: list[str] = [
 FUNNEL_STAGE_LABELS: dict[str, str] = {
     "subscriber": "Subscriber",
     "lead": "Lead",
-    "marketingqualifiedlead": "MQL",
-    "salesqualifiedlead": "SQL",
+    MQL_STAGE: "MQL",
+    SQL_STAGE: "SQL",
     "opportunity": "Opportunity",
     "customer": "Closed Won",
 }
@@ -191,12 +197,12 @@ def cohort_mql_to_sql(cohort_grain: str = "month") -> pd.DataFrame:
         f"""
         WITH first_mql AS (
             SELECT entity_id, MIN(changed_at) AS mql_at
-            FROM '{hist}' WHERE to_stage = 'marketingqualifiedlead'
+            FROM '{hist}' WHERE to_stage = '{MQL_STAGE}'
             GROUP BY entity_id
         ),
         first_sql AS (
             SELECT entity_id, MIN(changed_at) AS sql_at
-            FROM '{hist}' WHERE to_stage = 'salesqualifiedlead'
+            FROM '{hist}' WHERE to_stage = '{SQL_STAGE}'
             GROUP BY entity_id
         ),
         pairs AS (
@@ -230,11 +236,11 @@ def velocity_by_cohort() -> pd.DataFrame:
         f"""
         WITH first_mql AS (
             SELECT entity_id, MIN(changed_at) AS mql_at
-            FROM '{hist}' WHERE to_stage = 'marketingqualifiedlead' GROUP BY entity_id
+            FROM '{hist}' WHERE to_stage = '{MQL_STAGE}' GROUP BY entity_id
         ),
         first_sql AS (
             SELECT entity_id, MIN(changed_at) AS sql_at
-            FROM '{hist}' WHERE to_stage = 'salesqualifiedlead' GROUP BY entity_id
+            FROM '{hist}' WHERE to_stage = '{SQL_STAGE}' GROUP BY entity_id
         )
         SELECT
             DATE_TRUNC('month', m.mql_at) AS cohort_month,

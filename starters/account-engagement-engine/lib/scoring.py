@@ -24,10 +24,37 @@ from .config import (
 from .signals import channel_to_category
 
 
+# Schema of the empty-result DataFrame returned by compute_account_scores when
+# there's nothing to score. Centralized so the two early-exit paths can't drift.
+_EMPTY_SCORE_COLS: tuple[str, ...] = (
+    "account_id", "account_score", "adjusted_score",
+    "n_signals", "n_contacts", "above_threshold", "top_signals",
+)
+
+
+def _empty_scores() -> pd.DataFrame:
+    return pd.DataFrame(columns=list(_EMPTY_SCORE_COLS))
+
+
 def _ensure_utc(ts: pd.Series) -> pd.Series:
-    """Coerce a timestamp Series to UTC-aware datetime."""
-    out = pd.to_datetime(ts, errors="coerce", utc=True)
-    return out
+    # Coerce mixed-tz / naive timestamps to one UTC axis so arithmetic is valid.
+    return pd.to_datetime(ts, errors="coerce", utc=True)
+
+
+def display_columns(scores: pd.DataFrame) -> list[str]:
+    """
+    Column order for analyst-facing displays (CLI top-N, viewer leaderboard).
+    Returns only columns that exist on `scores`, so optional ones (tier,
+    company_name, wow_change) are included when present.
+    """
+    cols = ["rank", "account_id"]
+    for opt in ("company_name", "tier"):
+        if opt in scores.columns:
+            cols.append(opt)
+    cols.extend(["adjusted_score", "n_signals", "n_contacts", "above_threshold", "top_signals"])
+    if "wow_change" in scores.columns:
+        cols.append("wow_change")
+    return cols
 
 
 def compute_account_scores(
@@ -55,15 +82,13 @@ def compute_account_scores(
     df = touchpoints.copy()
     df = df[df["account_id"].notna()]
     if df.empty:
-        return pd.DataFrame(columns=[
-            "account_id", "account_score", "adjusted_score", "n_signals",
-            "n_contacts", "above_threshold", "top_signals",
-        ])
+        return _empty_scores()
 
-    # Step 1: classify
-    df["category"] = df.apply(
-        lambda r: channel_to_category(r.get("channel"), r.get("asset")), axis=1
-    )
+    # Step 1: classify. List comprehension over the two columns is ~20x faster
+    # than df.apply(axis=1) on touchpoint datasets in the 100k+ row range.
+    channels = df["channel"].fillna("").tolist()
+    assets = df.get("asset", pd.Series("", index=df.index)).fillna("").tolist()
+    df["category"] = [channel_to_category(c, a) for c, a in zip(channels, assets)]
 
     # Step 2: time-decayed weight
     df["timestamp"] = _ensure_utc(df["timestamp"])
@@ -72,10 +97,7 @@ def compute_account_scores(
     # Drop signals older than max age
     df = df[df["days_since"].notna() & (df["days_since"] <= MAX_AGE_DAYS) & (df["days_since"] >= 0)]
     if df.empty:
-        return pd.DataFrame(columns=[
-            "account_id", "account_score", "adjusted_score", "n_signals",
-            "n_contacts", "above_threshold", "top_signals",
-        ])
+        return _empty_scores()
 
     df["base_weight"] = df["category"].map(WEIGHTS).fillna(0.0)
     df["half_life"] = df["category"].map(HALF_LIVES).fillna(14.0)
@@ -88,19 +110,16 @@ def compute_account_scores(
           .reset_index(name="contact_score")
     )
 
-    # Step 4: account roll-up with per-contact cap
-    def cap_and_sum(group: pd.DataFrame) -> float:
-        scores = group["contact_score"].values
-        total = float(scores.sum())
-        if total == 0:
-            return 0.0
-        cap = CONTACT_CAP_PCT * total
-        return float(sum(min(s, cap) for s in scores))
-
+    # Step 4: account roll-up with per-contact cap. Fully vectorized:
+    # each contact's contribution is capped at CONTACT_CAP_PCT × account total,
+    # which prevents one super-active champion from dominating the score.
+    account_totals = contact_scores.groupby("account_id")["contact_score"].transform("sum")
+    capped = np.minimum(contact_scores["contact_score"].to_numpy(),
+                         CONTACT_CAP_PCT * account_totals.to_numpy())
     rolled = (
-        contact_scores.groupby("account_id")
-                      .apply(cap_and_sum, include_groups=False)
-                      .reset_index(name="account_score")
+        pd.DataFrame({"account_id": contact_scores["account_id"], "_capped": capped})
+          .groupby("account_id")["_capped"].sum()
+          .reset_index(name="account_score")
     )
 
     # Counts for context
@@ -127,10 +146,10 @@ def compute_account_scores(
 
     # Step 5: tier adjustment
     if accounts is not None and "tier" in accounts.columns:
-        rolled = rolled.merge(
-            accounts[["account_id", "tier"] + ([c] if (c := "company_name") in accounts.columns else [])],
-            on="account_id", how="left",
-        )
+        merge_cols = ["account_id", "tier"]
+        if "company_name" in accounts.columns:
+            merge_cols.append("company_name")
+        rolled = rolled.merge(accounts[merge_cols], on="account_id", how="left")
         rolled["tier_multiplier"] = rolled["tier"].map(TIER_MULTIPLIERS).fillna(1.0)
         rolled["adjusted_score"] = rolled["account_score"] * rolled["tier_multiplier"]
     else:
