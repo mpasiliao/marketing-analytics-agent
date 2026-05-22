@@ -173,11 +173,20 @@ Followed by `alerts.py` with `--current` and `--prior` paths.
 
 ## Tests
 
+Run from inside this starter directory (the starters are deliberately
+independent projects — both have a `lib/config.py` and Python's module
+cache would collide if you tried to pytest both at once from the repo root):
+
 ```bash
-pytest starters/account-engagement-engine/tests/
+cd starters/account-engagement-engine && python -m pytest tests/
 ```
 
-Covers: empty input, time decay correctness (half-life check), max-age exclusion, per-contact cap behavior, threshold flag, newly-crossing detection, tier multiplier.
+9 tests covering: empty input, time decay correctness (half-life check),
+max-age exclusion, **per-contact cap skipped for single-contact accounts**
+(regression — cap used to clip a lone contact to 60% of themselves),
+multi-contact cap math (verified analytically: champion=150 + 3 light=6,
+capped total=99.6), threshold flag, newly-crossing detection, tier
+multiplier.
 
 ## Cross-starter integration
 

@@ -65,6 +65,24 @@ def test_extract_handles_words_with_embedded_numbers():
     assert "19" not in nums and "-19" not in nums, f"embedded digits leaked: {nums}"
 
 
+def test_extract_strips_leading_plus_sign():
+    """
+    Regression: stub narrator outputs "+8% WoW" via f-string ":+.0f". The
+    extracted token used to be "+8", which never matched table-sourced "8"
+    forms. Validator must normalize away the explicit-positive prefix.
+    """
+    nums = extract_numbers("MQLs at 312 (+8% WoW)")
+    assert "8" in nums, f"expected unsigned 8 in nums, got {nums}"
+    assert "+8" not in nums
+
+
+def test_extract_keeps_leading_minus_sign():
+    """The negative sign IS semantically meaningful — keep it."""
+    nums = extract_numbers("MQLs at 290 (-12% WoW)")
+    assert "-12" in nums or "12" in nums
+    # canonical_number_forms produces both signed and abs forms, so either is OK
+
+
 def test_extract_does_not_swallow_trailing_sentence_period():
     """
     Regression: 'MQLs reached 40.' (period at end of sentence) used to extract

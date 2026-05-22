@@ -194,17 +194,24 @@ Edit `lib/prompt.py` for the prompt template + voice examples (the most impactfu
 
 ## Tests
 
+Run from inside this starter directory (the starters are deliberately
+independent projects — both have a `lib/config.py` and Python's module
+cache would collide if you tried to pytest both at once from the repo root):
+
 ```bash
-pytest starters/weekly-digest/tests/
+cd starters/weekly-digest && python -m pytest tests/
 ```
 
-Covers:
-- `extract_numbers` correctness on currency, percentages, signed values
+36 tests covering:
+- `extract_numbers` regex robustness (signed numbers, embedded digits in
+  identifiers like `tier-1`/`Q4`/`COVID-19`, trailing sentence periods)
 - `table_numbers` includes raw values + computed WoW deltas
-- `is_acceptable` handles years and small counts
-- `validate` end-to-end: clean narratives pass, hallucinations get flagged
-- Stub narrator: never produces unsourced numbers (critical for CI)
-- Stub narrator: headline picks the largest delta
+- `is_acceptable` strictly limited to years (no broad 0-31 fallback)
+- `validate` end-to-end: clean narratives pass, hallucinated small
+  percentages get caught (regression — `12%` used to slip through)
+- Stub narrator: never produces unsourced numbers, picks largest delta
+- Integration: graceful when no account-scores artifact exists, four
+  selector modes work correctly, stub narrator with top accounts validates
 
 ## Scheduling
 

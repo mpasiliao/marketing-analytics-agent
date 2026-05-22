@@ -24,9 +24,14 @@ NUMBER_PATTERN = re.compile(r"(?<![\w-])[-+]?\$?\d[\d,]*(?:\.\d+)?%?")
 
 
 def extract_numbers(text: str) -> set[str]:
-    """Find every number-shaped token in the text. Normalizes commas."""
+    """
+    Find every number-shaped token in the text. Normalizes by stripping commas,
+    currency markers, percent signs, and explicit positive signs (the "+" in
+    "+8% WoW" carries no matching information vs. plain "8"). Leading "-" is
+    preserved because negative numbers are semantically distinct.
+    """
     return {
-        m.group().replace(",", "").rstrip("%").lstrip("$")
+        m.group().replace(",", "").rstrip("%").lstrip("$").lstrip("+")
         for m in NUMBER_PATTERN.finditer(text)
     }
 
