@@ -9,6 +9,7 @@ Tiny, fictional, safe-to-commit datasets used by chapters and starters.
 | `opportunities.csv` | 6 | Sample opps including a Closed Lost |
 | `touchpoints.csv` | 20 | Sample marketing/sales touches with channels and weights |
 | `stage_history.csv` | 24 | Sample stage transitions for both contacts and opps |
+| `contacts_dirty.csv` | 16 | Deliberately messy version of contacts.csv (mixed case, duplicates, "None"/"N/A", internal/test rows). Used by Chapter 04 cleaning examples. |
 
 ## Companies are fictional
 
