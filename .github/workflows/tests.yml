@@ -1,0 +1,104 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Repo-wide syntax check — catches broken Python anywhere, including in
+  # files without test coverage (e.g., Streamlit pages).
+  # ---------------------------------------------------------------------------
+  syntax:
+    name: Python syntax check (all .py files)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: AST parse every Python file
+        run: |
+          python << 'EOF'
+          import ast, sys
+          from pathlib import Path
+          errors = 0
+          for f in sorted(Path(".").rglob("*.py")):
+              try:
+                  ast.parse(f.read_text(encoding="utf-8"))
+              except SyntaxError as e:
+                  print(f"FAIL {f}: {e}", file=sys.stderr)
+                  errors += 1
+          print(f"\nChecked {sum(1 for _ in Path('.').rglob('*.py'))} files; {errors} error(s)")
+          sys.exit(errors)
+          EOF
+
+  # ---------------------------------------------------------------------------
+  # Run each starter's pytest suite across the supported Python range.
+  # Each starter is run from inside its own directory because they are
+  # deliberately independent projects (both have a `lib/config.py`; Python's
+  # module cache collides if both pyproject.toml roots are visible at once).
+  # ---------------------------------------------------------------------------
+  pytest:
+    name: ${{ matrix.starter }} / py ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12"]
+        starter:
+          - pipeline-waterfall
+          - account-engagement-engine
+          - weekly-digest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+
+      - name: Install starter dependencies
+        working-directory: starters/${{ matrix.starter }}
+        run: |
+          python -m pip install --upgrade pip
+          # Read deps from pyproject.toml so the workflow stays in sync.
+          # We install dependencies directly (rather than `pip install .[test]`)
+          # because the starters intentionally set [tool.uv] package = false and
+          # don't declare a [build-system].
+          python - << 'EOF'
+          import tomllib, subprocess, sys
+          with open("pyproject.toml", "rb") as f:
+              cfg = tomllib.load(f)
+          deps = list(cfg["project"].get("dependencies", []))
+          deps += cfg["project"].get("optional-dependencies", {}).get("test", [])
+          if deps:
+              subprocess.check_call([sys.executable, "-m", "pip", "install", *deps])
+          EOF
+
+      - name: Run pytest
+        working-directory: starters/${{ matrix.starter }}
+        run: python -m pytest tests/ -v --tb=short
+
+  # ---------------------------------------------------------------------------
+  # Aggregate green-check that lets PRs require a single status.
+  # ---------------------------------------------------------------------------
+  all-tests-passed:
+    name: All tests passed
+    if: always()
+    needs: [syntax, pytest]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify upstream jobs succeeded
+        run: |
+          if [ "${{ needs.syntax.result }}" != "success" ] || [ "${{ needs.pytest.result }}" != "success" ]; then
+            echo "Upstream jobs did not all succeed."
+            echo "syntax: ${{ needs.syntax.result }}"
+            echo "pytest: ${{ needs.pytest.result }}"
+            exit 1
+          fi
+          echo "All upstream jobs passed."
