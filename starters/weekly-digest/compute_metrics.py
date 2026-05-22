@@ -8,9 +8,20 @@ Standalone usage (writes table to stdout as markdown):
 """
 from __future__ import annotations
 
+import sys
+
+# Force UTF-8 on stdout/stderr so non-ASCII chars in markdown table output
+# don't crash on Windows cp1252 consoles. errors="replace" substitutes
+# unmappable chars with "?" instead of raising — safe for cron.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 import argparse
 import json
-import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 

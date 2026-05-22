@@ -12,10 +12,21 @@ when the Claude CLI isn't installed.
 """
 from __future__ import annotations
 
+import sys
+
+# Force UTF-8 on stdout/stderr so non-ASCII chars in narrative output
+# (em dashes, warning glyphs, etc.) don't crash on Windows cp1252 consoles.
+# errors="replace" substitutes unmappable chars with "?" instead of raising.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 import argparse
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 import pandas as pd

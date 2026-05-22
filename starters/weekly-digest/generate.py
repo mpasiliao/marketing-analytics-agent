@@ -18,10 +18,21 @@ Usage:
 """
 from __future__ import annotations
 
+import sys
+
+# Force UTF-8 on stdout/stderr so non-ASCII chars in log lines, narrative
+# previews, etc. don't crash on Windows cp1252 consoles. errors="replace"
+# substitutes unmappable chars with "?" instead of raising — safe for cron.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 import argparse
 import logging
 import os
-import sys
 import time
 from datetime import date, datetime
 from pathlib import Path

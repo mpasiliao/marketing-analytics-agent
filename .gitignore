@@ -4,9 +4,17 @@ analytics-os/data/clean/*
 !analytics-os/data/raw/.gitkeep
 !analytics-os/data/clean/.gitkeep
 
+# Generated reports — these contain client data
+analytics-os/reports/active/*
+analytics-os/reports/archive/*
+!analytics-os/reports/active/.gitkeep
+!analytics-os/reports/archive/.gitkeep
+
 # Per-client raw data (agency mode)
 clients/*/analytics-os/data/raw/*
 clients/*/analytics-os/data/clean/*
+clients/*/analytics-os/reports/active/*
+clients/*/analytics-os/reports/archive/*
 
 # Python
 __pycache__/
@@ -16,6 +24,11 @@ __pycache__/
 venv/
 .python-version
 .uv/
+
+# Pytest
+.pytest_cache/
+.pytest-tmp-*
+pytest-of-*
 
 # Jupyter
 .ipynb_checkpoints/

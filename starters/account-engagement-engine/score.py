@@ -13,8 +13,20 @@ Usage:
 """
 from __future__ import annotations
 
-import argparse
 import sys
+
+# Force UTF-8 on stdout/stderr so non-ASCII chars in CLI output (e.g. the ">="
+# symbol or em dashes) don't crash on Windows cp1252 consoles. errors="replace"
+# substitutes unmappable chars with "?" rather than raising — safe degradation
+# for unattended cron / launchd jobs where a crash would break chained commands.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        try:
+            _stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+import argparse
 from datetime import datetime, timezone
 from pathlib import Path
 
