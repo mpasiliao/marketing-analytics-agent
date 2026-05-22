@@ -1,0 +1,22 @@
+[project]
+name = "account-engagement-engine"
+version = "0.1.0"
+description = "Weighted account engagement scoring engine for a single B2B client"
+requires-python = ">=3.10"
+dependencies = [
+    "duckdb>=0.10",
+    "pandas>=2.0",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+viewer = [
+    "streamlit>=1.30",
+    "plotly>=5.18",
+]
+test = [
+    "pytest>=8.0",
+]
+
+[tool.uv]
+package = false

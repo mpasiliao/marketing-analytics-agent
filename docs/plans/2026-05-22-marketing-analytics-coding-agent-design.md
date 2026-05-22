@@ -151,23 +151,42 @@ analytics-os/
 
 ## Phased implementation plan
 
-**Phase 1 — Scaffold (this session)**
-- Create all folders
-- Write full `CLAUDE.md` + `README.md`
-- Write all 4 modes
-- Write all 6 prompts
-- Build `analytics-os/` skeleton with templated definition files (with TODO markers for company-specific values the user fills in)
-- Commit sample CSVs in `analytics-os/data/samples/`
-- Write 15 chapter stubs (title + 1-paragraph summary)
-- `.gitignore`, `LICENSE`, initial commit
+**Phase 1 — Scaffold (complete, commit `3f8e4b6`)**
+- Created all folders
+- Wrote full `CLAUDE.md` + `README.md`
+- Wrote single `embedded-analyst.md` mode (collapsed from 4 original modes during the audience pivot)
+- Wrote all 6 prompts
+- Built `analytics-os/` skeleton with templated definition files
+- Committed sample CSVs in `analytics-os/data/samples/`
+- Wrote 15 chapter stubs
+- 63 files, 2,745 lines, initial commit
 
-**Phase 2 — Expand chapters (later sessions, one per session)**
-- Each chapter gets runnable code, sample CSVs, exercises
+**Phase 2 — Expand chapters (complete)**
+- All 15 chapters expanded from stubs (~290 lines total) to full chapters (4,276 lines, average 285/chapter)
+- Foundation pack (02-06): context engineering → CSV stack → cleaning → data model → funnel
+- Applied pack (01, 07-11): bi-tools comparison → attribution → scoring → intent → cohort → anomaly
+- Delivery pack (12-15): Streamlit → narrative → automation → Northwind worked example
+- Added `contacts_dirty.csv` sample used by Chapter 04 cleaning exercises
 
-**Phase 3 — Build starters (later sessions, one per starter)**
-- `pipeline-waterfall/` first (highest-leverage)
-- `account-engagement-engine/` second
-- `weekly-digest/` third
+**Phase 3 — Build starters (complete)**
+- `pipeline-waterfall/` (1,246 lines, 13 files) — Streamlit + DuckDB dashboard. Funnel + attribution (5 models) + velocity + interactive z-score anomalies. Reads samples out of the box.
+- `account-engagement-engine/` (1,280 lines, 12 files) — CLI scoring engine + Streamlit drill-down viewer. Per-contact 60% cap, tier multipliers, surge detection. pytest test suite.
+- `weekly-digest/` (1,840 lines, 16 files) — Orchestrator + 3 composable CLIs (compute / narrate / send). Three email backends (file/Resend/SMTP). Stub narrator for CI. Number-in-narrative validator with retry-on-hallucination.
+- **Cross-starter integration** — `weekly-digest` reads the latest `account-scores-*.csv` from `account-engagement-engine` and renders top-N heating accounts in the digest. Filesystem-mediated contract; graceful degradation when upstream artifact is absent.
+
+### Notable mid-Phase decisions
+
+- **Validator regex bug fix** (Phase 3, late). The number-extraction regex `[-+]?\$?\d[\d,]*\.?\d*%?` matched the `-1` inside `tier-1`, producing false-positive validation failures whenever the narrator legitimately mentioned tier labels. Fixed via a negative lookbehind `(?<![\w-])`. Regression tests added for `tier-N`, `Q4`, and `COVID-19`-style patterns. The bug only surfaced because we ran the integration end-to-end with realistic synthetic data — clean prose unit tests would never have caught it.
+
+- **CLI-first, viewer-second** for `account-engagement-engine`. Splitting scoring (`score.py`) and alerting (`alerts.py`) into independent CLIs allows cron to compose them; the Streamlit viewer is for ad-hoc drill-down only. Avoids the antipattern of "open dashboard → 30 second compute → render" that destroys analyst flow.
+
+- **`weekly-digest` defaults to the `file` email backend.** Switching to Resend/SMTP requires an explicit env var. This makes accidental "real email at 7am to the wrong recipient list during testing" structurally impossible.
+
+### Final repo stats
+
+- **104 files committed (Phase 1) + ~46 files added (Phases 2+3) = ~150 total**
+- **~8,700 lines of substantive content** across chapters, starters, definitions templates, sample CSVs, prompts, and docs
+- **Zero external service dependencies** to run the starters against sample data (the entire reader experience is local-Python + committed CSVs)
 
 ---
 
